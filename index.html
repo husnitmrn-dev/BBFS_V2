@@ -65,7 +65,7 @@
             </div>
             <div style="margin-top:10px;">
                 <label for="matiTidakUrut" style="color:#9a3412;">ANGKA MATI TIDAK SESUAI URUTAN (2D / 3D / 4D / 5D / 6D / 7D)</label>
-                <textarea id="matiTidakUrut" placeholder="Contoh: 0578, 1135, 1335, 01234&#10;2-4 digit: semua susunan angka akan mati, termasuk digit kembar.&#10;5-7 digit: jadi pool, semua hasil unik yang digitnya ada di dalam pool ikut mati."></textarea>
+                <textarea id="matiTidakUrut" placeholder="Contoh: 0578, 1135, 1335, 01234&#10;2-4 digit: semua susunannya mati; pola 2-3 digit juga mematikan hasil lebih panjang yang memuat semua digitnya.&#10;5-7 digit: jadi pool, semua hasil unik yang digitnya ada di dalam pool ikut mati."></textarea>
             </div>
             <div class="filter-karakter">
                 <div style="width:100%;margin-bottom:6px;"><strong style="color:#9a3412;">Buang berdasarkan jumlah karakter unik:</strong></div>
@@ -164,6 +164,16 @@
             return nomor.split('').sort().join('');
         }
 
+        function mengandungDigitTidakBerurutan(nomor,pola){
+            const digitTersedia=nomor.split('');
+            return pola.split('').every(digit=>{
+                const index=digitTersedia.indexOf(digit);
+                if(index===-1) return false;
+                digitTersedia.splice(index,1);
+                return true;
+            });
+        }
+
         function ambilFilterTidakUrut(){
             const filter={d4:new Set(),d3:new Set(),d2:new Set(), pool:[] };
             ambilAngka(document.getElementById('matiTidakUrut').value)
@@ -186,6 +196,11 @@
                 if(panjang===4 && filterTidakUrut.d4.has(kunci)) return false;
                 if(panjang===3 && filterTidakUrut.d3.has(kunci)) return false;
                 if(panjang===2 && filterTidakUrut.d2.has(kunci)) return false;
+                for(let panjangFilter=2;panjangFilter<panjang;panjangFilter++){
+                    for(const pola of filterTidakUrut['d'+panjangFilter]){
+                        if(mengandungDigitTidakBerurutan(nomor,pola)) return false;
+                    }
+                }
 
                 // Filter pool hanya berlaku untuk hasil tanpa digit dobel.
                 if(new Set(nomor).size!==nomor.length) return true;
