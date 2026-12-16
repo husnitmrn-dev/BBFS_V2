@@ -223,8 +223,19 @@
             return new Set(nomor).size;
         }
 
-        function terapkanFilterJumlahKarakter(daftar,jumlahDibuang){
-            return daftar.filter(nomor=>!jumlahDibuang.has(jumlahKarakterUnik(nomor)));
+        function terapkanFilterJumlahKarakter(daftar,jumlahDibuang,panjang){
+            return daftar.filter(nomor=>{
+                const nomorYangDicek=panjang===2 ? nomor.slice(-2) : nomor;
+                return !jumlahDibuang.has(jumlahKarakterUnik(nomorYangDicek));
+            });
+        }
+
+        function buang4DKembarBelakang(daftar){
+            return daftar.filter(nomor=>nomor.length===4 && nomor[2]!==nomor[3]);
+        }
+
+        function buang3DKembarBelakang(daftar){
+            return daftar.filter(nomor=>nomor.length===3 && nomor[1]!==nomor[2]);
         }
 
         function ambilFilterCari(){
@@ -251,7 +262,7 @@
                     opsi.textContent=sumber1+' digit AM1 + '+sumber2+' digit AM2';
                     select.appendChild(opsi);
                 }
-                select.value=panjang===4 ? '2' : panjang===3 ? '2' : '1';
+                select.value=panjang===4 ? '3' : panjang===3 ? '3' : '2';
                 const perbaruiKeterangan=()=>{
                     const sumber1=parseInt(select.value,10);
                     document.getElementById('keterangan'+panjang+'D').textContent='AM1: '+sumber1+' digit · AM2: '+(panjang-sumber1)+' digit';
@@ -259,6 +270,22 @@
                 select.addEventListener('change',perbaruiKeterangan);
                 perbaruiKeterangan();
             });
+
+            const komposisi4D=document.getElementById('komposisi4D');
+            komposisi4D.addEventListener('change',()=>{
+                sinkronkanKomposisiAm();
+            });
+        }
+
+        function sinkronkanKomposisiAm(){
+            const komposisi4D=document.getElementById('komposisi4D');
+            if(parseInt(komposisi4D.value,10)===3){
+                ['3','2'].forEach(panjang=>{
+                    const select=document.getElementById('komposisi'+panjang+'D');
+                    select.value=panjang;
+                    document.getElementById('keterangan'+panjang+'D').textContent='AM1: '+panjang+' digit · AM2: 0 digit';
+                });
+            }
         }
 
         function ambilKomposisi(id,panjang){
@@ -266,10 +293,30 @@
             return {sumber1:Number.isNaN(nilai) ? panjang : nilai,sumber2:panjang-(Number.isNaN(nilai) ? panjang : nilai)};
         }
 
+        function saringHanyaDigitAm1(hasil, daftarBBFS){
+            const digitAm1=new Set(daftarBBFS.filter(item=>item.sumber===1).flatMap(item=>item.angka.split('')));
+            for(const nama of ['hasil','duplikat']){
+                hasil[nama]=hasil[nama].filter(nomor=>nomor.split('').every(digit=>digitAm1.has(digit)));
+            }
+            return hasil;
+        }
+
         function buatKombinasiBBFS(daftarBBFS, panjang, komposisi){
-            const digitSumber1=Array.from(new Set(daftarBBFS.filter(item=>item.sumber===1).flatMap(item=>item.angka.split(''))));
+            const digitSumber1=Array.from(new Set(daftarBBFS.filter(item=>item.sumber===1).flatMap(item=>item.angka.split('')))).reverse();
             const digitSumber2=Array.from(new Set(daftarBBFS.filter(item=>item.sumber===2).flatMap(item=>item.angka.split(''))));
             const hasil=[];
+            if(panjang===4 && komposisi.sumber1===3 && komposisi.sumber2===1){
+                digitSumber2.forEach(angkaAs=>{
+                    digitSumber1.forEach(angka1=>{
+                        digitSumber1.forEach(angka2=>{
+                            digitSumber1.forEach(angka3=>{
+                                hasil.push(angkaAs+angka1+angka2+angka3);
+                            });
+                        });
+                    });
+                });
+                return hasil;
+            }
             function susun(sementara,sisaSumber1,sisaSumber2){
                 if(sementara.length===panjang) { hasil.push(sementara); return; }
                 if(sisaSumber1>0) digitSumber1.forEach(angka=>susun(sementara+angka,sisaSumber1-1,sisaSumber2));
@@ -290,6 +337,7 @@
         }
 
         function prosesBBFS(){
+            sinkronkanKomposisiAm();
             const daftarBBFS=[];
             let totalInput=0;
 
@@ -303,6 +351,10 @@
             const hasil4D=gabungkanHasilBBFS(daftarBBFS,4,ambilKomposisi('komposisi4D',4));
             const hasil3D=gabungkanHasilBBFS(daftarBBFS,3,ambilKomposisi('komposisi3D',3));
             const hasil2D=gabungkanHasilBBFS(daftarBBFS,2,ambilKomposisi('komposisi2D',2));
+            if(parseInt(document.getElementById('komposisi4D').value,10)===3){
+                saringHanyaDigitAm1(hasil3D,daftarBBFS);
+                saringHanyaDigitAm1(hasil2D,daftarBBFS);
+            }
             const filterMati={d4:ambilFilter('mati4D',4),d3:ambilFilter('mati3D',3),d2:ambilFilter('mati2D',2)};
             const filterTidakUrut=ambilFilterTidakUrut();
             const filterKarakter4D=new Set(Array.from(document.querySelectorAll('.filter-karakter-4d:checked')).map(input=>parseInt(input.value,10)));
@@ -327,10 +379,14 @@
             const jumlahDibuangTidakUrut=totalSetelahFilterMati-totalSetelahFilterTidakUrut;
             hasil4D.hasil=terapkanFilterJumlahKarakter(hasil4D.hasil,filterKarakter4D);
             hasil4D.duplikat=terapkanFilterJumlahKarakter(hasil4D.duplikat,filterKarakter4D);
+            hasil4D.hasil=buang4DKembarBelakang(hasil4D.hasil);
+            hasil4D.duplikat=buang4DKembarBelakang(hasil4D.duplikat);
             hasil3D.hasil=terapkanFilterJumlahKarakter(hasil3D.hasil,filterKarakter3D);
             hasil3D.duplikat=terapkanFilterJumlahKarakter(hasil3D.duplikat,filterKarakter3D);
-            hasil2D.hasil=terapkanFilterJumlahKarakter(hasil2D.hasil,filterKarakter2D);
-            hasil2D.duplikat=terapkanFilterJumlahKarakter(hasil2D.duplikat,filterKarakter2D);
+            hasil3D.hasil=buang3DKembarBelakang(hasil3D.hasil);
+            hasil3D.duplikat=buang3DKembarBelakang(hasil3D.duplikat);
+            hasil2D.hasil=terapkanFilterJumlahKarakter(hasil2D.hasil,filterKarakter2D,2);
+            hasil2D.duplikat=terapkanFilterJumlahKarakter(hasil2D.duplikat,filterKarakter2D,2);
             const jumlahDibuangKarakter=totalSetelahFilterTidakUrut-(hasil4D.hasil.length+hasil4D.duplikat.length+hasil3D.hasil.length+hasil3D.duplikat.length+hasil2D.hasil.length+hasil2D.duplikat.length);
             const filterCari=ambilFilterCari();
             hasil4D.hasil=terapkanFilterCari(hasil4D.hasil,4,filterCari);
